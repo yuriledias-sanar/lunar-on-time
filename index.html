@@ -341,7 +341,7 @@ function vis(i,full){
   if(!FILT())return true;
   const key=i*2+(full?1:0);let v=VC.get(key);if(v!==undefined)return v;
   const f=full||(QT.length>0&&qmatch(titleText(i)));
-  let ok=N[i][5].length>0&&leafOk(i,f);
+  let ok=(N[i][5].length>0||!CH[i].length)&&leafOk(i,f);
   if(!ok)for(const c of CH[i]){if(vis(c,f)){ok=true;break;}}
   VC.set(key,ok);return ok;
 }
@@ -381,7 +381,7 @@ let budget=0;
 function nodeHtml(i,full){
   const f=full||(QT.length>0&&qmatch(titleText(i)));
   const hasK=CH[i].length>0,vid=HASVID[i],ig=IG.get(i),ms=N[i][5];
-  if(!hasK&&!ms.length)return '<div class="leaf"><span></span><span class="nm"><span class="lv">Vazio</span>'+esc(nm(i))+'</span><span class="rc"><span class="tag tg-gray">Sem materiais</span></span></div>';
+  if(!hasK&&!ms.length)return '<div class="leaf"><span></span><span class="nm"><span class="lv">Seção</span>'+esc(nm(i))+'</span><span class="rc"><span class="tag tg-gray">Sem conteúdo</span></span></div>';
   const exam=ms.some(m=>A[m[0]][0]===3);
   const label=hasK?"Seção":ig?igLabel(ig):vid?"Aula":exam?"Avaliação":"Material";
   let rc="";
