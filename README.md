@@ -11,3 +11,15 @@ Página estática única (`index.html`), sem build e sem servidor. Os dados fica
 ## Ver localmente
 
 Abra o `index.html` no navegador.
+
+## Atualizar os dados
+
+1. No Metabase, rode a consulta mestra do catálogo e exporte o resultado em CSV (pode ser zipado).
+2. Gere a página nova:
+
+```bash
+python3 gerar_pagina.py caminho/do/catalogo.csv
+```
+
+O script troca só os dados embutidos e o carimbo de data no `index.html`.
+Precisa apenas de Python 3, sem bibliotecas extras.
