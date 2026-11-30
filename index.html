@@ -195,10 +195,6 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
   </header>
 
   <div class="wrap">
-    <nav class="chips views" aria-label="Visões">
-      <button class="chip" data-view="arvore" aria-pressed="true">Cursos</button>
-      <button class="chip" data-view="reaproveitamento" aria-pressed="false">Reaproveitamento <span class="c" id="cGroups"></span></button>
-    </nav>
 
     <div class="split">
       <aside class="sideCol" aria-label="Resumo e filtros">
@@ -230,20 +226,6 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
               <button class="chip" data-r="all" aria-pressed="true">Todas as aulas</button>
               <button class="chip" data-r="reuse" aria-pressed="false">Reaproveitadas <span class="c" id="cReuse"></span></button>
               <button class="chip" data-r="div" aria-pressed="false">Com divergência <span class="c" id="cDivA"></span></button>
-            </div>
-          </div>
-
-          <div class="grp" id="gScope" hidden><span class="l">Escopo da verificação</span>
-            <div class="chips" role="group" aria-label="Escopo da verificação" style="margin-top:6px">
-              <button class="chip" id="cleanChip" aria-pressed="false" title="Tira da verificação as trilhas de aulas ao vivo e de prova de título e os guias da pós">Sem aulas ao vivo, guias da pós e provas de título</button>
-              <button class="chip" id="posChip" aria-pressed="false" title="Considera só aulas com pelo menos um vídeo cujo código começa com POS">Só aulas com código POS</button>
-            </div>
-          </div>
-
-          <div class="grp" id="gGroups" hidden><span class="l">Grupos</span>
-            <div class="chips" role="group" aria-label="Filtrar grupos" style="margin-top:6px">
-              <button class="chip" data-g="div" aria-pressed="true">Só com divergência <span class="c" id="cgDiv"></span></button>
-              <button class="chip" data-g="all" aria-pressed="false">Todos os grupos <span class="c" id="cgAll"></span></button>
             </div>
           </div>
 
@@ -564,39 +546,6 @@ function renderTree(){
   if(auto)list.querySelectorAll(".rep").forEach(fillPac);
 }
 
-/* ---------- Visão 2: Reaproveitamento ---------- */
-function groupOk(g,ignoreDiv){
-  if(!ignoreDiv&&st.g==="div"&&!g.div)return false;
-  if(st.pos>=0&&!g.pacIds.has(st.pos))return false;
-  if(st.kinds.size&&![...g.pacIds].some(p=>st.kinds.has(P2[p].k)))return false;
-  if(QT.length&&!qmatch(gText(g)))return false;
-  return true;
-}
-function situacao(g,i){return !g.div?'<span class="tag tg-ok">Estrutura igual</span>':sigOf(i)===g.ref?(g.tie?'<span class="tag tg-warn">Sem versão majoritária</span>':'<span class="tag tg-ok">Referência</span>'):'<span class="tag tg-bad">Difere da referência</span>';}
-function othersDiff(g,i){const mine=sigOf(i),o=[];g.members.forEach((x,k)=>{if(x!==i&&sigOf(x)!==mine){const tl=g.locs[k].trilha;if(o.indexOf(tl)<0)o.push(tl);}});return o;}
-function trlTags(o){return o.length?'<div class="trt">'+o.slice(0,4).map(x=>'<span class="tag tg-gray">'+esc(x)+'</span>').join("")+(o.length>4?'<span class="tag tg-gray">+'+(o.length-4)+'</span>':"")+'</div>':'<span class="muted">—</span>';}
-const actBtns=(g,i)=>'<button class="btn sm" type="button" data-cmp="'+g.id+'">Comparar</button> <button class="btn sm" type="button" data-show="'+i+'">Ver em Cursos</button>';
-function groupCard(g){
-  const pacs=[...g.pacIds].map(p=>P2[p].label);
-  return '<article class="rep" data-g="'+g.id+'"><button class="head" type="button" aria-expanded="false"><div class="hm"><div class="ph"><span class="ttl">'+esc(g.name)+'</span>'+(g.div?'<span class="tag tg-bad">Divergente</span>':'<span class="tag tg-ok">Estrutura igual</span>')+(g.nsig>1?'<span class="tag tg-gray">'+g.nsig+' versões</span>':"")+'</div><div class="cnt"><span><b>'+fmt(g.members.length)+'</b> aulas</span><span><b>'+fmt(g.trilhas.length)+'</b> '+(g.trilhas.length===1?"trilha":"trilhas")+'</span><span><b>'+fmt(pacs.length)+'</b> '+(pacs.length===1?"pacote":"pacotes")+'</span><span><b>'+fmt(g.jws.size)+'</b> '+(g.jws.size===1?"JW":"JWs")+'</span></div></div>'+CHEVD+'</button><div class="body"></div></article>';
-}
-function fillGroup(el){
-  const body=el.querySelector(".body");if(body.dataset.done)return;body.dataset.done="1";
-  const g=GROUPS[+el.dataset.g];
-  const rows=g.members.map((i,k)=>{const l=g.locs[k];const off=g.div&&(g.tie||sigOf(i)!==g.ref);
-    return '<tr><td><div class="an2">'+esc(nm(i))+'</div><div class="src">'+esc(l.inner.join(" › ")||"Direto na trilha")+'</div></td><td><b>'+esc(l.trilha)+'</b><div class="src">'+esc(l.pacs.map(p=>P2[p].label).join(", "))+'</div></td><td class="nw">'+situacao(g,i)+'</td><td>'+(off?(typeTags(typesFor(i,g))||'<span class="muted">—</span>'):'<span class="muted">—</span>')+'</td><td>'+jwLinks(i)+'</td><td class="nw">'+actBtns(g,i)+'</td></tr>';}).join("");
-  body.innerHTML='<div class="vids"><table><thead><tr><th>Aula</th><th>Trilha e pacotes</th><th>Situação</th><th>Tipo de divergência</th><th>Vídeos (JW)</th><th>Ações</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
-}
-function renderReuse(){
-  const base=GROUPS.filter(g=>groupOk(g,true)),vg=base.filter(g=>st.g==="all"||g.div);
-  $("cgDiv").textContent=fmt(base.filter(g=>g.div).length);$("cgAll").textContent=fmt(base.length);
-  const aulas=vg.reduce((s,g)=>s+g.members.length,0),jws=new Set();vg.forEach(g=>g.jws.forEach(j=>jws.add(j)));
-  setKpis([[fmt(vg.length),"Grupos de aulas reaproveitadas"],[fmt(vg.filter(g=>g.div).length),"Grupos com divergência"],[fmt(aulas),"Aulas envolvidas"],[fmt(jws.size),"JWs compartilhados"]],
-    '<div class="hint">Um grupo junta aulas diferentes que usam pelo menos um vídeo com o mesmo JW. A estrutura é igual quando os materiais são os mesmos, na mesma ordem e com o mesmo obrigatório ou opcional. A versão mais comum do grupo é a referência.</div>');
-  if(!vg.length){list.innerHTML='<div class="empty"><b>Nenhum grupo encontrado</b>Mude a busca ou os filtros.</div>';return;}
-  list.innerHTML=vg.slice(0,st.shown).map(groupCard).join("")+(vg.length>st.shown?'<div class="more"><button class="btn" type="button" data-more="1">Mostrar mais '+Math.min(PAGE,vg.length-st.shown)+' de '+fmt(vg.length-st.shown)+' grupos</button></div>':"");
-}
-
 /* ---------- Comparar lado a lado ---------- */
 function openGroup(g){
   const vers=new Map();
@@ -633,28 +582,19 @@ function setKpis(k,hint){
   $("progBox").hidden=!(bar||hint);$("progBox").innerHTML=bar+(hint||"");
 }
 function syncChips(){
-  document.querySelectorAll(".chip[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===st.view)));
   document.querySelectorAll("[data-r]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.r===st.r)));
-  document.querySelectorAll("[data-g]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.g===st.g)));
-  document.querySelectorAll("[data-tm]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tm===st.tmode)));
-  $("cleanChip").setAttribute("aria-pressed",String(st.clean));$("posChip").setAttribute("aria-pressed",String(st.posOnly));
   $("kindChips").querySelectorAll("[data-k]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===""?st.kinds.size===0:b.dataset.k==="__outros"?(MINOR.length>0&&MINOR.every(x=>st.kinds.has(x))):st.kinds.has(b.dataset.k))));
   $("gTree").hidden=st.view!=="arvore";
-  $("gScope").hidden=st.view==="arvore";
-  $("gGroups").hidden=st.view!=="reaproveitamento";
 }
 function render(){
   QT=norm(st.q).split(/\s+/).filter(Boolean);
   syncChips();
-  if(st.view==="arvore")renderTree();else renderReuse();
-  $("cGroups").textContent=fmt(GROUPS.length);
+  renderTree();
 }
 function reset(){st.shown=PAGE;st.lshown=300;}
 function setScope(clean,pos){
   st.clean=clean;st.posOnly=pos;const gs=groupsFor(clean,pos);GROUPS=gs.GROUPS;GROUP_OF=gs.GROUP_OF;DIVT=buildDiv();DT=new Map();
 }
-function setView(v){st.view=v;reset();if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);render();window.scrollTo({top:0});}
-const HASHV={"cursos":"arvore","arvore":"arvore","reaproveitamento":"reaproveitamento"};
 function showInTree(i){st.view="arvore";st.q=N[i][3];st.r="all";$("q").value=st.q;reset();history.replaceState(null,"","#cursos");render();window.scrollTo({top:0});}
 
 /* ---------- Pacote: seleção com busca ---------- */
@@ -717,14 +657,10 @@ document.addEventListener("scroll",()=>{if(pOpen)placePac();},true);
 })();
 
 /* ---------- Eventos ---------- */
-document.querySelectorAll(".chip[data-view]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 $("kindChips").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;const k=b.dataset.k;if(k==="")st.kinds.clear();else if(k==="__outros"){const on=MINOR.length&&MINOR.every(x=>st.kinds.has(x));MINOR.forEach(x=>on?st.kinds.delete(x):st.kinds.add(x));}else if(st.kinds.has(k))st.kinds.delete(k);else st.kinds.add(k);
   if(st.pos>=0&&st.kinds.size&&!st.kinds.has(P2[st.pos].k)){st.pos=-1;syncPac();}reset();render();});
 document.querySelectorAll("[data-r]").forEach(b=>b.addEventListener("click",()=>{st.r=b.dataset.r;reset();render();}));
-document.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>{st.g=b.dataset.g;reset();render();}));
 document.querySelectorAll("[data-tm]").forEach(b=>b.addEventListener("click",()=>{st.tmode=b.dataset.tm;reset();render();}));
-$("cleanChip").addEventListener("click",()=>{setScope(!st.clean,st.posOnly);reset();updateStatic();render();});
-$("posChip").addEventListener("click",()=>{setScope(st.clean,!st.posOnly);reset();updateStatic();render();});
 let qT;$("q").addEventListener("input",e=>{clearTimeout(qT);qT=setTimeout(()=>{st.q=e.target.value.trim();reset();render();},200);});
 $("collapse").addEventListener("click",()=>{list.querySelectorAll("details[open]").forEach(d=>{d.open=false;});list.querySelectorAll(".rep[data-open]").forEach(el=>{delete el.dataset.open;const h=el.querySelector(".head");if(h)h.setAttribute("aria-expanded","false");});});
 list.addEventListener("toggle",e=>{const d=e.target;if(d.tagName==="DETAILS"&&d.open)fillDetails(d);},true);
@@ -734,23 +670,20 @@ list.addEventListener("click",e=>{
   const sh=t.closest("[data-show]");if(sh){showInTree(+sh.dataset.show);return;}
   const sk=t.closest("[data-sk]");if(sk){const k=sk.dataset.sk;if(st.sk===k)st.sd=-st.sd;else{st.sk=k;st.sd=1;}render();return;}
   if(t.closest("[data-more]")){st.shown+=PAGE;render();return;}
-  if(t.closest("#lmore")){st.lshown+=300;render();return;}
   const head=t.closest(".head");
   if(head){const el=head.parentElement,o=el.dataset.open!=="1";
-    if(o){el.dataset.open="1";if(el.dataset.p!=null)fillPac(el);else if(el.dataset.g!=null)fillGroup(el);}else delete el.dataset.open;
+    if(o){el.dataset.open="1";if(el.dataset.p!=null)fillPac(el);}else delete el.dataset.open;
     head.setAttribute("aria-expanded",String(o));}
 });
 $("dlgX").addEventListener("click",closeDlg);
 $("ovl").addEventListener("click",e=>{if(e.target===$("ovl"))closeDlg();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("ovl").hidden)closeDlg();});
-window.addEventListener("hashchange",()=>{const v=HASHV[location.hash.slice(1)];if(v&&v!==st.view){st.view=v;reset();render();}});
 
 function updateStatic(){
   let ia=0,id=0;for(const [i,g] of GROUP_OF){if(!HASVID[i])continue;ia++;if(g.div)id++;}
   $("cReuse").textContent=fmt(ia);$("cDivA").textContent=fmt(id);
 }
 updateStatic();
-const h0=HASHV[location.hash.slice(1)];if(h0)st.view=h0;
 syncPac();render();
 })();
 </script>
