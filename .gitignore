@@ -1,0 +1,5 @@
+node_modules/
+*.tmp
+catalogo*.csv
+index.novo.html
+package-lock.json

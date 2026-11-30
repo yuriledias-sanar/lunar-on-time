@@ -28,9 +28,45 @@ def ler_linhas(caminho):
         with zipfile.ZipFile(p) as z:
             nome = next(n for n in z.namelist() if n.lower().endswith(".csv"))
             with z.open(nome) as f:
-                return list(csv.DictReader(io.TextIOWrapper(f, encoding="utf-8", newline="")))
-    with open(p, encoding="utf-8", newline="") as f:
+                return list(csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig", newline="")))
+    with open(p, encoding="utf-8-sig", newline="") as f:
         return list(csv.DictReader(f))
+
+
+COLUNAS = ["pacote_id", "pacote", "cod_pacote", "tipo_pacote", "trilha_id", "trilha", "trilha_ordem",
+           "no_id", "pai_id", "nivel", "titulo", "ordem", "tipo", "obrigatorio", "material_ordem",
+           "material_id", "material", "material_status", "jw", "duracao_seg", "gravado_em", "codigo",
+           "fonte_codigo", "qtd_codigos_escopo"]
+
+
+def falhar(msg):
+    print("ERRO: " + msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def conferir_colunas(linhas):
+    if not linhas:
+        falhar("o CSV veio vazio (sem nenhuma linha de dados).")
+    faltam = [c for c in COLUNAS if c not in linhas[0]]
+    if faltam:
+        falhar("o CSV não tem as colunas esperadas: " + ", ".join(faltam) + ". Confira se é o resultado da consulta mestra.")
+
+
+def numero(txt):
+    return int(txt.replace(".", ""))
+
+
+def proteger(html_modelo, n_linhas, n_pacotes):
+    """Recusa dados que destoam muito da versão atual da página (ex.: download cortado)."""
+    m = re.search(r'<div class="m">([\d\.]+) linhas do CSV · ([\d\.]+) pacotes</div>', html_modelo)
+    if not m:
+        print("aviso: não achei o carimbo anterior; proteção por tamanho ignorada.")
+        return
+    ant_l, ant_p = numero(m.group(1)), numero(m.group(2))
+    if not (0.9 * ant_l <= n_linhas <= 1.25 * ant_l):
+        falhar(f"{n_linhas} linhas no CSV novo contra {ant_l} na página atual (aceito entre 90% e 125%). Nada foi alterado.")
+    if not (0.9 * ant_p <= n_pacotes <= 1.25 * ant_p):
+        falhar(f"{n_pacotes} pacotes no CSV novo contra {ant_p} na página atual (aceito entre 90% e 125%). Nada foi alterado.")
 
 
 def inteiro(v, padrao=0):
@@ -128,10 +164,14 @@ def main():
     ap.add_argument("--saida", default="index.html")
     ap.add_argument("--modelo", default="index.html")
     ap.add_argument("--data", help="dd/mm/aaaa (padrão: data no nome do arquivo)")
+    ap.add_argument("--proteger", action="store_true", help="recusa CSV que destoe muito da página atual")
     a = ap.parse_args()
 
     linhas = ler_linhas(a.csv)
+    conferir_colunas(linhas)
     dados = montar(linhas)
+    if not (dados["p"] and dados["t"] and dados["n"]):
+        falhar("o CSV não gerou pacotes, trilhas ou nós.")
 
     data = a.data
     if not data:
@@ -142,6 +182,8 @@ def main():
     payload = base64.b64encode(gzip.compress(bruto, 9, mtime=0)).decode("ascii")
 
     html = Path(a.modelo).read_text(encoding="utf-8")
+    if a.proteger:
+        proteger(html, len(linhas), len(dados["p"]))
     ini = html.index('<script id="payload" type="text/plain">') + len('<script id="payload" type="text/plain">')
     fim = html.index("</script>", ini)
     html = html[:ini] + payload + html[fim:]
@@ -152,7 +194,15 @@ def main():
     if not (n1 and n2 and n3):
         sys.exit("Não achei o carimbo do cabeçalho no modelo; confira o index.html.")
 
-    Path(a.saida).write_text(html, encoding="utf-8")
+    temp = Path(a.saida).with_name(Path(a.saida).name + ".tmp")
+    temp.write_text(html, encoding="utf-8")
+    # confere que os dados embutidos abrem e batem com o que foi montado
+    lido = re.search(r'<script id="payload" type="text/plain">(.*?)</script>', temp.read_text(encoding="utf-8"), re.S).group(1)
+    volta = json.loads(gzip.decompress(base64.b64decode(lido)).decode("utf-8"))
+    if (len(volta["p"]), len(volta["t"]), len(volta["n"]), len(volta["a"])) != (len(dados["p"]), len(dados["t"]), len(dados["n"]), len(dados["a"])):
+        temp.unlink()
+        falhar("os dados embutidos não conferem com o que foi gerado.")
+    temp.replace(a.saida)
     print(f"{len(linhas)} linhas -> {len(dados['p'])} pacotes, {len(dados['t'])} trilhas, {len(dados['n'])} nós, {len(dados['a'])} materiais, {len(dados['s'])} textos")
     print(f"gravado em {a.saida} ({Path(a.saida).stat().st_size/1e6:.1f} MB)")
 

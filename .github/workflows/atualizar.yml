@@ -1,0 +1,74 @@
+name: Atualizar catálogo
+
+on:
+  schedule:
+    - cron: '30 6 * * *'   # todo dia às 03:30 (horário de Brasília)
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: 'Publicar na página? (desmarcado = só testa e não altera nada)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: atualizar-catalogo
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir os segredos
+        id: segredos
+        env:
+          METABASE_URL: ${{ secrets.METABASE_URL }}
+          METABASE_API_KEY: ${{ secrets.METABASE_API_KEY }}
+        run: |
+          if [ -z "$METABASE_URL" ] || [ -z "$METABASE_API_KEY" ]; then
+            echo "::warning::Faltam os secrets METABASE_URL e METABASE_API_KEY. Nada foi feito."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.segredos.outputs.ok == 'true'
+        with:
+          node-version: '20'
+
+      - name: Instalar o navegador de teste
+        if: steps.segredos.outputs.ok == 'true'
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Baixar, gerar e testar
+        if: steps.segredos.outputs.ok == 'true'
+        env:
+          METABASE_URL: ${{ secrets.METABASE_URL }}
+          METABASE_API_KEY: ${{ secrets.METABASE_API_KEY }}
+          CARD_ID: '18505'
+        run: ./scripts/atualizar.sh
+
+      - name: Publicar
+        if: steps.segredos.outputs.ok == 'true' && (github.event_name == 'schedule' || inputs.publicar)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- index.html; then
+            echo "Nada mudou, nada a publicar."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Atualiza catálogo ($(TZ=America/Sao_Paulo date +%d/%m/%Y))"
+          git push
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" >/dev/null 2>&1 || true
