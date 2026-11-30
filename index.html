@@ -198,7 +198,6 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     <nav class="chips views" aria-label="Visões">
       <button class="chip" data-view="arvore" aria-pressed="true">Cursos</button>
       <button class="chip" data-view="reaproveitamento" aria-pressed="false">Reaproveitamento <span class="c" id="cGroups"></span></button>
-      <button class="chip" data-view="divergencias" aria-pressed="false">Divergências por trilha <span class="c" id="cTrilhas"></span></button>
     </nav>
 
     <div class="split">
@@ -246,22 +245,6 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
               <button class="chip" data-g="div" aria-pressed="true">Só com divergência <span class="c" id="cgDiv"></span></button>
               <button class="chip" data-g="all" aria-pressed="false">Todos os grupos <span class="c" id="cgAll"></span></button>
             </div>
-          </div>
-
-          <div id="gDiv" hidden>
-            <div class="grp"><span class="l">Aulas divergentes</span>
-              <div class="chips" role="group" aria-label="Filtrar aulas divergentes" style="margin-top:6px">
-                <button class="chip" data-t="ref" aria-pressed="true">Diferem da referência <span class="c" id="ctRef"></span></button>
-                <button class="chip" data-t="all" aria-pressed="false">Todas em grupos divergentes <span class="c" id="ctAll"></span></button>
-              </div>
-            </div>
-            <div class="grp"><span class="l">Forma de ver</span>
-              <div class="chips" role="group" aria-label="Forma de ver" style="margin-top:6px">
-                <button class="chip" data-tm="trilha" aria-pressed="true">Agrupar por trilha</button>
-                <button class="chip" data-tm="lista" aria-pressed="false">Lista por tipo de divergência</button>
-              </div>
-            </div>
-            <div class="fld2 grp"><label class="l" for="fTipo" style="margin-bottom:6px">Tipo de divergência</label><select class="inp" id="fTipo"><option value="">Todos os tipos</option></select></div>
           </div>
 
           <div class="grp"><button class="btn sm" id="collapse" type="button">Recolher tudo</button></div>
@@ -614,72 +597,6 @@ function renderReuse(){
   list.innerHTML=vg.slice(0,st.shown).map(groupCard).join("")+(vg.length>st.shown?'<div class="more"><button class="btn" type="button" data-more="1">Mostrar mais '+Math.min(PAGE,vg.length-st.shown)+' de '+fmt(vg.length-st.shown)+' grupos</button></div>':"");
 }
 
-/* ---------- Visão 3: Divergências por trilha ---------- */
-function trilhaRows(t){
-  return (DIVT.get(t)||[]).filter(r=>{
-    if(st.t==="ref"&&!r.off)return false;
-    if(st.pt&&!typesFor(r.i,r.g).some(x=>x.k===st.pt))return false;
-    if(QT.length){const l=r.g.locs[r.k];if(!qmatch(norm(nm(r.i)+" "+l.inner.join(" ")+" "+l.trilha+" "+Tr[t][0]+" "+N[r.i][3]+" "+P2[l.pacs[0]]?.label)))return false;}
-    return true;
-  });
-}
-function fillTypeSelect(tc,tn){
-  const fT=$("fTipo"),keep=st.pt;
-  fT.innerHTML='<option value="">Todos os tipos</option>'+[...tc.keys()].sort((a,b)=>tc.get(b)-tc.get(a)).map(k=>'<option value="'+esc(k)+'"'+(k===keep?" selected":"")+'>'+esc(tn[k])+" ("+fmt(tc.get(k))+")</option>").join("");
-  if(keep&&!tc.has(keep)){st.pt="";fT.value="";}
-}
-const SORTS={tipo:(a,b)=>a.tn.localeCompare(b.tn,"pt-BR"),grav:(a,b)=>a.gv-b.gv,trilha:(a,b)=>a.tl.localeCompare(b.tl,"pt-BR"),aula:(a,b)=>a.an.localeCompare(b.an,"pt-BR"),qtd:(a,b)=>a.nt-b.nt,ntr:(a,b)=>a.ng-b.ng};
-function renderDiv(){
-  const roots=[...DIVT.keys()].filter(trilhaPacOk);
-  const allA=new Set(),refA=new Set(),gs=new Set();
-  roots.forEach(t=>DIVT.get(t).forEach(r=>{allA.add(r.i);if(r.off)refA.add(r.i);gs.add(r.g.id);}));
-  const withRows=roots.map(t=>({t,rows:trilhaRows(t),off:DIVT.get(t).filter(r=>r.off).length,all:DIVT.get(t).length})).filter(x=>x.rows.length)
-    .sort((a,b)=>b.rows.length-a.rows.length||TLAB[a.t].localeCompare(TLAB[b.t],"pt-BR"));
-  setKpis([[fmt(withRows.length),"Trilhas com aulas divergentes"],[fmt(refA.size),"Aulas que diferem da referência"],[fmt(allA.size),"Aulas em grupos divergentes"],[fmt(gs.size),"Grupos divergentes"]],
-    '<div class="hint">Cada trilha lista as aulas que fazem parte de um grupo de reaproveitamento com divergência. “Difere da referência” quer dizer que a aula não segue a versão mais comum do grupo; sem versão majoritária, todas as aulas do grupo entram como divergentes.</div>');
-  $("ctRef").textContent=fmt(refA.size);$("ctAll").textContent=fmt(allA.size);
-  const tc=new Map(),tn={};
-  roots.forEach(t=>DIVT.get(t).forEach(r=>{if(!r.off)return;typesFor(r.i,r.g).forEach(x=>{tc.set(x.k,(tc.get(x.k)||0)+1);tn[x.k]=x.n;});}));
-  fillTypeSelect(tc,tn);
-  if(!withRows.length){list.innerHTML='<div class="empty"><b>Nenhuma aula divergente encontrada</b>Mude a busca ou os filtros.</div>';return;}
-  if(st.tmode==="lista")return renderTypeList(withRows);
-  const auto=QT.length>0&&withRows.length<=6;
-  list.innerHTML=withRows.slice(0,st.shown).map(x=>trilhaCard(x,auto)).join("")+(withRows.length>st.shown?'<div class="more"><button class="btn" type="button" data-more="1">Mostrar mais '+Math.min(PAGE,withRows.length-st.shown)+' de '+fmt(withRows.length-st.shown)+' trilhas</button></div>':"");
-  if(auto)list.querySelectorAll(".rep").forEach(el=>fillTrilhaDiv(el,withRows));
-  list._rows=withRows;
-}
-function trilhaCard(x,open){
-  const t=x.t,pacs=TP[t].map(p=>P2[p].label);
-  return '<article class="rep" data-tt="'+t+'"'+(open?' data-open="1"':"")+'><button class="head" type="button" aria-expanded="'+!!open+'"><div class="hm"><div class="ph"><span class="ttl">'+esc(TLAB[t])+'</span></div><div class="cnt"><span><b>'+fmt(x.off)+'</b> '+(x.off===1?"aula difere":"aulas diferem")+' da referência</span><span><b>'+fmt(x.all)+'</b> em grupos divergentes</span><span>'+esc(pacs.slice(0,3).join(", ")+(pacs.length>3?" +"+(pacs.length-3):""))+'</span></div></div>'+CHEVD+'</button><div class="body"></div></article>';
-}
-function fillTrilhaDiv(el){
-  const body=el.querySelector(".body");if(body.dataset.done)return;body.dataset.done="1";
-  const t=+el.dataset.tt,rows=trilhaRows(t);
-  const h=rows.map(r=>{const g=r.g,l=g.locs[r.k],ig=IG.get(r.i);
-    const sit=!r.off?'<span class="tag tg-ok">Igual à referência</span>':g.tie?'<span class="tag tg-warn">Sem versão majoritária</span>':'<span class="tag tg-bad">Difere da referência</span>';
-    return '<tr><td><div class="an2">'+(ig?'<span class="lv2">'+igLabel(ig)+'</span>':"")+esc(nm(r.i))+'</div><div class="src">'+esc(l.inner.join(" › ")||"Direto na trilha")+'</div><div class="src">'+fmt(g.trilhas.length)+' trilhas associadas</div></td><td class="nw">'+sit+'</td><td>'+(r.off?(typeTags(typesFor(r.i,g))||'<span class="muted">—</span>'):'<span class="muted">—</span>')+'</td><td>'+jwLinks(r.i)+'</td><td>'+trlTags(othersDiff(g,r.i))+'</td><td class="nw">'+actBtns(g,r.i)+'</td></tr>';}).join("");
-  body.innerHTML=idLine("ID da trilha",Tr[t][0])+'<div class="vids"><table><thead><tr><th>Aula</th><th>Situação</th><th>Tipo de divergência</th><th>Vídeos (JW)</th><th>Estrutura diferente em</th><th>Ações</th></tr></thead><tbody>'+h+'</tbody></table></div>';
-}
-function renderTypeList(withRows){
-  const items=[];
-  withRows.forEach(x=>x.rows.forEach(r=>{
-    let ts=r.off?typesFor(r.i,r.g):[];if(st.pt)ts=ts.filter(t=>t.k===st.pt);
-    const base={t:x.t,r,tl:TLAB[x.t],an:nm(r.i),nt:r.off?typesFor(r.i,r.g).length:0,ng:r.g.trilhas.length};
-    if(!ts.length)items.push(Object.assign({type:null,tn:r.off?"Sem tipo identificado":"Igual à referência",gv:2},base));
-    ts.forEach(t=>items.push(Object.assign({type:t,tn:t.n,gv:t.sev==="bad"?0:1},base)));
-  }));
-  const cmp=SORTS[st.sk]||SORTS.tipo,dir=st.sd;
-  items.sort((a,b)=>dir*cmp(a,b)||SORTS.tipo(a,b)||SORTS.trilha(a,b)||(ORDER[a.r.i]-ORDER[b.r.i]));
-  const hd=(k,l)=>{const on=st.sk===k;return '<th><button class="sortb" type="button" data-sk="'+k+'" aria-sort="'+(on?(dir>0?"ascending":"descending"):"none")+'">'+esc(l)+(on?(dir>0?" ↑":" ↓"):"")+'</button></th>';};
-  const rowsHtml=items.slice(0,st.lshown).map(it=>{
-    const r=it.r,g=r.g,l=g.locs[r.k];
-    const tag=it.type?typeTags([it.type]):'<span class="muted">'+esc(it.tn)+'</span>';
-    const grav=it.type?(it.type.sev==="bad"?"Provável erro":"Verificar"):"—";
-    return '<tr><td>'+tag+'</td><td class="nw">'+grav+'</td><td><b>'+esc(it.tl)+'</b></td><td><div class="an2">'+esc(it.an)+'</div><div class="src">'+esc(l.inner.join(" › ")||"Direto na trilha")+'</div></td><td class="r">'+fmt(it.nt)+'</td><td class="r">'+fmt(it.ng)+'</td><td>'+jwLinks(r.i)+'</td><td>'+trlTags(othersDiff(g,r.i))+'</td><td class="nw">'+actBtns(g,r.i)+'</td></tr>';}).join("");
-  list.innerHTML='<section class="card pad"><div class="ch-h"><h2 class="lt">Divergências por tipo</h2><span class="muted">'+fmt(items.length)+(items.length===1?" linha":" linhas")+' · uma linha por aula e tipo de divergência · clique no título de uma coluna para ordenar</span></div><div class="vids" style="margin-left:0"><table><thead><tr>'+hd("tipo","Tipo de divergência")+hd("grav","Gravidade")+hd("trilha","Trilha")+hd("aula","Aula")+hd("qtd","Tipos na aula")+hd("ntr","Trilhas associadas")+'<th>Vídeos (JW)</th><th>Estrutura diferente em</th><th>Ações</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div>'
-    +(items.length>st.lshown?'<div class="more"><button class="btn" type="button" id="lmore">Mostrar mais '+fmt(Math.min(300,items.length-st.lshown))+' de '+fmt(items.length-st.lshown)+'</button></div>':"")+'</section>';
-}
-
 /* ---------- Comparar lado a lado ---------- */
 function openGroup(g){
   const vers=new Map();
@@ -719,27 +636,25 @@ function syncChips(){
   document.querySelectorAll(".chip[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===st.view)));
   document.querySelectorAll("[data-r]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.r===st.r)));
   document.querySelectorAll("[data-g]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.g===st.g)));
-  document.querySelectorAll("[data-t]").forEach(b=>{if(b.classList.contains("chip"))b.setAttribute("aria-pressed",String(b.dataset.t===st.t));});
   document.querySelectorAll("[data-tm]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tm===st.tmode)));
   $("cleanChip").setAttribute("aria-pressed",String(st.clean));$("posChip").setAttribute("aria-pressed",String(st.posOnly));
   $("kindChips").querySelectorAll("[data-k]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===""?st.kinds.size===0:b.dataset.k==="__outros"?(MINOR.length>0&&MINOR.every(x=>st.kinds.has(x))):st.kinds.has(b.dataset.k))));
   $("gTree").hidden=st.view!=="arvore";
   $("gScope").hidden=st.view==="arvore";
   $("gGroups").hidden=st.view!=="reaproveitamento";
-  $("gDiv").hidden=st.view!=="divergencias";
 }
 function render(){
   QT=norm(st.q).split(/\s+/).filter(Boolean);
   syncChips();
-  if(st.view==="arvore")renderTree();else if(st.view==="reaproveitamento")renderReuse();else renderDiv();
-  $("cGroups").textContent=fmt(GROUPS.length);$("cTrilhas").textContent=fmt(DIVT.size);
+  if(st.view==="arvore")renderTree();else renderReuse();
+  $("cGroups").textContent=fmt(GROUPS.length);
 }
 function reset(){st.shown=PAGE;st.lshown=300;}
 function setScope(clean,pos){
   st.clean=clean;st.posOnly=pos;const gs=groupsFor(clean,pos);GROUPS=gs.GROUPS;GROUP_OF=gs.GROUP_OF;DIVT=buildDiv();DT=new Map();
 }
 function setView(v){st.view=v;reset();if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);render();window.scrollTo({top:0});}
-const HASHV={"cursos":"arvore","arvore":"arvore","reaproveitamento":"reaproveitamento","divergencias":"divergencias"};
+const HASHV={"cursos":"arvore","arvore":"arvore","reaproveitamento":"reaproveitamento"};
 function showInTree(i){st.view="arvore";st.q=N[i][3];st.r="all";$("q").value=st.q;reset();history.replaceState(null,"","#cursos");render();window.scrollTo({top:0});}
 
 /* ---------- Pacote: seleção com busca ---------- */
@@ -807,11 +722,9 @@ $("kindChips").addEventListener("click",e=>{const b=e.target.closest("[data-k]")
   if(st.pos>=0&&st.kinds.size&&!st.kinds.has(P2[st.pos].k)){st.pos=-1;syncPac();}reset();render();});
 document.querySelectorAll("[data-r]").forEach(b=>b.addEventListener("click",()=>{st.r=b.dataset.r;reset();render();}));
 document.querySelectorAll("[data-g]").forEach(b=>b.addEventListener("click",()=>{st.g=b.dataset.g;reset();render();}));
-document.querySelectorAll(".chip[data-t]").forEach(b=>b.addEventListener("click",()=>{st.t=b.dataset.t;reset();render();}));
 document.querySelectorAll("[data-tm]").forEach(b=>b.addEventListener("click",()=>{st.tmode=b.dataset.tm;reset();render();}));
 $("cleanChip").addEventListener("click",()=>{setScope(!st.clean,st.posOnly);reset();updateStatic();render();});
 $("posChip").addEventListener("click",()=>{setScope(st.clean,!st.posOnly);reset();updateStatic();render();});
-$("fTipo").addEventListener("change",e=>{st.pt=e.target.value;reset();render();});
 let qT;$("q").addEventListener("input",e=>{clearTimeout(qT);qT=setTimeout(()=>{st.q=e.target.value.trim();reset();render();},200);});
 $("collapse").addEventListener("click",()=>{list.querySelectorAll("details[open]").forEach(d=>{d.open=false;});list.querySelectorAll(".rep[data-open]").forEach(el=>{delete el.dataset.open;const h=el.querySelector(".head");if(h)h.setAttribute("aria-expanded","false");});});
 list.addEventListener("toggle",e=>{const d=e.target;if(d.tagName==="DETAILS"&&d.open)fillDetails(d);},true);
@@ -824,7 +737,7 @@ list.addEventListener("click",e=>{
   if(t.closest("#lmore")){st.lshown+=300;render();return;}
   const head=t.closest(".head");
   if(head){const el=head.parentElement,o=el.dataset.open!=="1";
-    if(o){el.dataset.open="1";if(el.dataset.p!=null)fillPac(el);else if(el.dataset.g!=null)fillGroup(el);else if(el.dataset.tt!=null)fillTrilhaDiv(el);}else delete el.dataset.open;
+    if(o){el.dataset.open="1";if(el.dataset.p!=null)fillPac(el);else if(el.dataset.g!=null)fillGroup(el);}else delete el.dataset.open;
     head.setAttribute("aria-expanded",String(o));}
 });
 $("dlgX").addEventListener("click",closeDlg);
