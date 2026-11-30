@@ -6,7 +6,7 @@ Página estática única (`index.html`), sem build e sem servidor. Os dados fica
 
 ## Ver online (GitHub Pages)
 
-`https://yuriledias.github.io/lunar-on-time/`
+`https://yuriledias-sanar.github.io/lunar-on-time/`
 
 ## Ver localmente
 
